@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TCAWheel · Pre-trade venue review agent</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#000003;
+    --surface:#08080b;
+    --surface-2:#101015;
+    --surface-3:#17171d;
+    --border:rgba(255,255,255,.08);
+    --border-2:rgba(255,255,255,.14);
+    --text:#fafafa;
+    --text-2:#8b8b93;
+    --text-3:#56565e;
+    --pos:#46c08a;
+    --neg:#e0594f;
+    --warn:#d8a64a;
+    --glow:rgba(80,90,180,.12);
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    font-family:'Inter',sans-serif;
+    background:var(--bg);
+    color:var(--text);
+    min-height:100vh;
+    -webkit-font-smoothing:antialiased;
+    background-image:
+      radial-gradient(ellipse at 88% -10%, var(--glow) 0%, transparent 55%),
+      radial-gradient(ellipse at -10% 110%, rgba(50,55,110,.09) 0%, transparent 50%);
+    background-attachment:fixed;
+  }
+  ::selection{background:rgba(255,255,255,.16)}
+  ::-webkit-scrollbar{width:7px;height:7px}
+  ::-webkit-scrollbar-track{background:transparent}
+  ::-webkit-scrollbar-thumb{background:#222228;border-radius:4px}
+  ::-webkit-scrollbar-thumb:hover{background:#33333b}
+
+  .wrap{max-width:1280px;margin:0 auto;padding:0 28px}
+
+  header{
+    border-bottom:1px solid var(--border);
+    position:sticky;top:0;z-index:50;
+    background:rgba(0,0,3,.72);
+    backdrop-filter:blur(18px);
+  }
+  .nav{display:flex;align-items:center;justify-content:space-between;height:62px}
+  .brand{display:flex;align-items:center;gap:11px}
+  .mark{width:30px;height:30px;display:flex;align-items:center;justify-content:center;border:1px solid var(--border-2);border-radius:8px}
+  .mark svg{width:16px;height:16px}
+  .brand b{font-weight:800;letter-spacing:-.02em;font-size:15px}
+  .brand span{display:block;font-size:10px;color:var(--text-3);letter-spacing:.16em;text-transform:uppercase;margin-top:1px}
+  .pills{display:flex;gap:7px;align-items:center}
+  .pill{font-family:'JetBrains Mono',monospace;font-size:10.5px;color:var(--text-2);border:1px solid var(--border);border-radius:20px;padding:5px 11px;white-space:nowrap}
+  .pill.live{color:var(--pos);border-color:rgba(70,192,138,.32)}
+  .pill.live::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--pos);margin-right:6px;vertical-align:middle;animation:blink 1.8s ease-in-out infinite}
+  @keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+
+  .hero{padding:64px 0 30px;max-width:840px}
+  .eyebrow{font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:var(--text-3);margin-bottom:20px}
+  h1{font-size:clamp(34px,5vw,58px);font-weight:800;letter-spacing:-.045em;line-height:1.02}
+  h1 em{font-style:normal;color:var(--text-2)}
+  .lede{margin-top:20px;font-size:17px;line-height:1.6;color:var(--text-2);max-width:620px}
+  .meta-row{margin-top:26px;display:flex;gap:26px;flex-wrap:wrap}
+  .meta-row div{font-size:13px;color:var(--text-2)}
+  .meta-row b{display:block;font-family:'JetBrains Mono',monospace;font-size:20px;font-weight:600;color:var(--text);letter-spacing:-.01em}
+
+  .grid{display:grid;grid-template-columns:1fr 400px;gap:18px;padding-bottom:80px}
+  @media (max-width:980px){.grid{grid-template-columns:1fr}}
+
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:16px;overflow:hidden}
+  .card-h{padding:15px 18px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--border)}
+  .card-h h3{font-size:13px;font-weight:700;letter-spacing:-.01em}
+  .card-h .tag{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--text-3)}
+
+  /* venue table */
+  .vtable{width:100%;border-collapse:collapse}
+  .vtable th{font-family:'JetBrains Mono',monospace;font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--text-3);text-align:right;padding:11px 12px;font-weight:500;border-bottom:1px solid var(--border)}
+  .vtable th:first-child{text-align:left}
+  .vtable td{padding:12px;text-align:right;font-family:'JetBrains Mono',monospace;font-size:12.5px;border-bottom:1px solid rgba(255,255,255,.045);transition:color .4s}
+  .vtable td:first-child{text-align:left;font-family:'Inter',sans-serif}
+  .vtable tr:last-child td{border-bottom:none}
+  .vname{font-weight:600;font-size:13px}
+  .vsub{font-size:10.5px;color:var(--text-3);font-family:'JetBrains Mono',monospace}
+  .dim{color:var(--text-3)}
+  .up{color:var(--neg)}   /* slippage up = bad = red */
+  .down{color:var(--pos)}
+  .delta{font-size:10px;margin-left:5px}
+  tr.flag td:first-child{box-shadow:inset 3px 0 0 var(--warn)}
+  tr.trim{animation:rowtrim .8s ease}
+  @keyframes rowtrim{0%{background:rgba(224,89,79,.10)}100%{background:transparent}}
+  tr.boost{animation:rowboost .8s ease}
+  @keyframes rowboost{0%{background:rgba(70,192,138,.10)}100%{background:transparent}}
+
+  /* wheel */
+  .wheel-wrap{display:grid;grid-template-columns:1fr 1fr;gap:18px;padding:20px}
+  @media (max-width:560px){.wheel-wrap{grid-template-columns:1fr}}
+  .wheel-col{text-align:center}
+  .wheel-col h4{font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--text-3);margin-bottom:14px}
+  .donut{width:170px;height:170px;margin:0 auto;position:relative}
+  .donut svg{transform:rotate(-90deg)}
+  .donut-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+  .donut-center b{font-family:'JetBrains Mono',monospace;font-size:21px;font-weight:600;letter-spacing:-.02em}
+  .donut-center small{font-size:9px;color:var(--text-3);letter-spacing:.1em;text-transform:uppercase;margin-top:2px}
+  .legend{margin-top:16px;display:flex;flex-direction:column;gap:6px;text-align:left}
+  .legend div{display:flex;align-items:center;gap:8px;font-size:11px;font-family:'JetBrains Mono',monospace;color:var(--text-2)}
+  .legend i{width:9px;height:9px;border-radius:2px;flex:none}
+  .legend span{margin-left:auto;color:var(--text)}
+
+  /* agent console */
+  .console{display:flex;flex-direction:column;height:100%}
+  .stream{flex:1;min-height:300px;max-height:440px;overflow-y:auto;padding:16px 18px;font-family:'JetBrains Mono',monospace;font-size:12px;line-height:1.65}
+  .empty{color:var(--text-3);font-size:12.5px;text-align:center;padding:60px 20px;font-family:'Inter',sans-serif}
+  .empty svg{width:34px;height:34px;margin-bottom:14px;opacity:.4}
+  .line{margin-bottom:9px;animation:fade .35s ease}
+  @keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+  .line .ts{color:var(--text-3);margin-right:8px}
+  .line.tool{color:var(--text-2)}
+  .line.tool .fn{color:#9aa6ff}
+  .line.think{color:var(--text-2)}
+  .line.find{color:var(--text);padding:9px 11px;background:var(--surface-2);border-left:2px solid var(--warn);border-radius:0 7px 7px 0;font-family:'Inter',sans-serif;font-size:12.5px;line-height:1.5}
+  .line.ok{color:var(--pos)}
+  .cursor{display:inline-block;width:7px;height:14px;background:var(--text-2);vertical-align:text-bottom;animation:blink .9s step-end infinite;margin-left:1px}
+
+  .recs{padding:14px 18px;border-top:1px solid var(--border)}
+  .recs.hidden{display:none}
+  .recs h5{font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--text-3);margin-bottom:12px}
+  .rec{display:flex;gap:11px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.05)}
+  .rec:last-child{border-bottom:none}
+  .rec-ic{width:26px;height:26px;border-radius:7px;flex:none;display:flex;align-items:center;justify-content:center;font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:600}
+  .rec-ic.cut{background:rgba(224,89,79,.14);color:var(--neg)}
+  .rec-ic.add{background:rgba(70,192,138,.14);color:var(--pos)}
+  .rec-ic.set{background:rgba(216,166,74,.14);color:var(--warn)}
+  .rec-b{font-size:12.5px;line-height:1.45}
+  .rec-b b{font-weight:600}
+  .rec-b small{display:block;color:var(--text-3);font-size:11px;margin-top:2px;font-family:'JetBrains Mono',monospace}
+
+  .savings{margin:0 18px 18px;padding:16px;background:linear-gradient(180deg,rgba(70,192,138,.08),transparent);border:1px solid rgba(70,192,138,.2);border-radius:12px;text-align:center}
+  .savings.hidden{display:none}
+  .savings b{font-family:'JetBrains Mono',monospace;font-size:30px;font-weight:600;color:var(--pos);letter-spacing:-.02em;display:block}
+  .savings small{font-size:11px;color:var(--text-2);display:block;margin-top:4px}
+
+  .controls{padding:14px 18px;border-top:1px solid var(--border);display:flex;gap:10px}
+  .btn{flex:1;border:none;border-radius:24px;padding:12px 18px;font-family:'Inter',sans-serif;font-size:13.5px;font-weight:600;cursor:pointer;transition:all .2s;display:flex;align-items:center;justify-content:center;gap:8px}
+  .btn-primary{background:var(--text);color:#000}
+  .btn-primary:hover{transform:translateY(-1px);box-shadow:0 8px 24px rgba(255,255,255,.12)}
+  .btn-primary:disabled{opacity:.4;cursor:not-allowed;transform:none;box-shadow:none}
+  .btn-ghost{background:transparent;color:var(--text);border:1px solid var(--border-2);flex:none;width:46px;padding:12px}
+  .btn-ghost:hover{background:var(--surface-2)}
+  .spin{width:14px;height:14px;border:2px solid rgba(0,0,0,.25);border-top-color:#000;border-radius:50%;animation:rot .7s linear infinite}
+  @keyframes rot{to{transform:rotate(360deg)}}
+
+  footer{border-top:1px solid var(--border);padding:24px 0;color:var(--text-3);font-size:11.5px;font-family:'JetBrains Mono',monospace}
+  footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}
+
+  @media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+  :focus-visible{outline:2px solid #6b8aff;outline-offset:2px;border-radius:6px}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap nav">
+    <div class="brand">
+      <div class="mark"><svg viewBox="0 0 24 24" fill="none" stroke="#fafafa" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 3v9l6 3"/></svg></div>
+      <div><b>TCAWheel</b><span>Pre-trade venue agent</span></div>
+    </div>
+    <div class="pills">
+      <span class="pill live">agent ready</span>
+      <span class="pill">MCP tools · 4</span>
+      <span class="pill">Quod Unity</span>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="hero">
+    <div class="eyebrow">Demo · execution analytics</div>
+    <h1>Run the weekly venue review <em>in seconds, not a trader's afternoon.</em></h1>
+    <p class="lede">An agent reads live TCA across your routing venues, finds where slippage is drifting, and proposes the exact SOR allocation and parameter changes — with the reasoning shown, not hidden in a black box.</p>
+    <div class="meta-row">
+      <div><b>7</b>venues monitored</div>
+      <div><b>€41.2M</b>ADV in scope</div>
+      <div><b>10y</b>TCA history</div>
+    </div>
+  </section>
+
+  <section class="grid">
+    <div style="display:flex;flex-direction:column;gap:18px">
+      <div class="card">
+        <div class="card-h"><h3>Venue performance · last 5 trading days</h3><span class="tag" id="clk">live</span></div>
+        <div style="overflow-x:auto">
+          <table class="vtable">
+            <thead><tr>
+              <th>Venue</th><th>Alloc</th><th>Fill&nbsp;%</th><th>Slippage&nbsp;bps</th><th>Latency&nbsp;ms</th><th>Reject&nbsp;%</th>
+            </tr></thead>
+            <tbody id="vbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-h"><h3>Routing allocation — the wheel</h3><span class="tag" id="wheelTag">current</span></div>
+        <div class="wheel-wrap">
+          <div class="wheel-col">
+            <h4>Current</h4>
+            <div class="donut"><svg width="170" height="170" viewBox="0 0 170 170" id="donutA"></svg>
+              <div class="donut-center"><b id="centerA">—</b><small>shortfall bps</small></div></div>
+          </div>
+          <div class="wheel-col">
+            <h4>Agent proposal</h4>
+            <div class="donut"><svg width="170" height="170" viewBox="0 0 170 170" id="donutB"></svg>
+              <div class="donut-center"><b id="centerB">—</b><small>shortfall bps</small></div></div>
+            <div class="legend" id="legend"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card console">
+      <div class="card-h"><h3>Agent console</h3><span class="tag" id="modelTag">idle</span></div>
+      <div class="stream" id="stream">
+        <div class="empty" id="empty">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 2a10 10 0 1 0 10 10"/><path d="M12 6v6l4 2"/></svg>
+          Press <b style="color:var(--text-2)">Run review</b> to let the agent analyse venue TCA and propose changes.
+        </div>
+      </div>
+      <div class="recs hidden" id="recs">
+        <h5>Recommended changes</h5>
+        <div id="recList"></div>
+      </div>
+      <div class="savings hidden" id="savings">
+        <b id="savingsVal">—</b>
+        <small id="savingsSub"></small>
+      </div>
+      <div class="controls">
+        <button class="btn btn-primary" id="runBtn" onclick="runReview()"><span id="runLabel">Run review</span></button>
+        <button class="btn btn-ghost" onclick="resetAll()" title="Reset">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+        </button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer><div class="wrap">
+  <span>TCAWheel-Agent · concept demo by Sameer M</span>
+  <span>agents + MCP + TCA → SOR · for Quod Financial Data Science</span>
+</div></footer>
+
+<script>
+const VENUES=[
+  {code:'XLON',  name:'London Stock Exchange', alloc:26, fill:91.2, slip:1.8, lat:0.9, rej:0.4, slipTrend:+0.1},
+  {code:'CBOE-BXE',name:'Cboe Europe BXE',     alloc:18, fill:88.4, slip:2.1, lat:1.1, rej:0.7, slipTrend:+0.2},
+  {code:'TRQX',  name:'Turquoise',             alloc:18, fill:84.1, slip:3.9, lat:1.4, rej:1.6, slipTrend:+1.7},
+  {code:'CBOE-CXE',name:'Cboe Europe CXE',     alloc:14, fill:89.0, slip:2.0, lat:1.0, rej:0.6, slipTrend:-0.1},
+  {code:'AQXE',  name:'Aquis Exchange',        alloc:9,  fill:86.7, slip:2.6, lat:1.2, rej:0.9, slipTrend:+0.0},
+  {code:'SGMX',  name:'Sigma-X dark',          alloc:9,  fill:79.3, slip:0.9, lat:1.8, rej:2.4, slipTrend:-0.4},
+  {code:'POSIT', name:'POSIT dark',            alloc:6,  fill:81.0, slip:1.1, lat:1.9, rej:2.1, slipTrend:-0.3},
+];
+// proposed reallocation (sums to 100)
+const PROPOSAL={'XLON':30,'CBOE-BXE':18,'TRQX':9,'CBOE-CXE':17,'AQXE':9,'SGMX':11,'POSIT':6};
+const SHADES=['#fafafa','#c8c8d0','#9a9aa4','#73737d','#56565e','#3e3e46','#2b2b32'];
+const CIRC=2*Math.PI*62;
+
+let running=false, ticker=null;
+
+function pad(n){return String(n).padStart(2,'0')}
+function now(){const d=new Date();return pad(d.getHours())+':'+pad(d.getMinutes())+':'+pad(d.getSeconds())}
+
+function renderTable(){
+  const b=document.getElementById('vbody');
+  b.innerHTML=VENUES.map(v=>{
+    const slipCls=v.slipTrend>0.5?'up':(v.slipTrend<-0.2?'down':'dim');
+    const flag=v.slipTrend>1?'flag':'';
+    const dsign=v.slipTrend>0?'+':'';
+    return `<tr id="row-${v.code}" class="${flag}">
+      <td><span class="vname">${v.code}</span><br><span class="vsub">${v.name}</span></td>
+      <td id="alloc-${v.code}">${v.alloc}%</td>
+      <td>${v.fill.toFixed(1)}</td>
+      <td class="${slipCls}">${v.slip.toFixed(1)}<span class="delta">${dsign}${v.slipTrend.toFixed(1)}</span></td>
+      <td class="dim">${v.lat.toFixed(1)}</td>
+      <td class="${v.rej>1.5?'up':'dim'}">${v.rej.toFixed(1)}</td>
+    </tr>`;
+  }).join('');
+}
+
+function donut(svgId,allocMap,active){
+  const svg=document.getElementById(svgId);
+  let off=0,html='';
+  VENUES.forEach((v,i)=>{
+    const val=allocMap[v.code]||v.alloc;
+    const len=CIRC*val/100;
+    html+=`<circle cx="85" cy="85" r="62" fill="none" stroke="${SHADES[i]}" stroke-width="18"
+       stroke-dasharray="${len} ${CIRC-len}" stroke-dashoffset="${-off}"
+       style="transition:stroke-dasharray .9s cubic-bezier(.4,0,.2,1),stroke-dashoffset .9s cubic-bezier(.4,0,.2,1)"/>`;
+    off+=len;
+  });
+  svg.innerHTML=html;
+}
+
+function renderLegend(){
+  document.getElementById('legend').innerHTML=VENUES.map((v,i)=>{
+    const cur=v.alloc, prop=PROPOSAL[v.code];
+    const d=prop-cur;
+    const ds=d>0?`<span style="color:var(--pos)">+${d}</span>`:(d<0?`<span style="color:var(--neg)">${d}</span>`:'<span style="color:var(--text-3)">·</span>');
+    return `<div><i style="background:${SHADES[i]}"></i>${v.code}<span>${prop}% ${ds}</span></div>`;
+  }).join('');
+}
+
+function init(){
+  renderTable();
+  donut('donutA',Object.fromEntries(VENUES.map(v=>[v.code,v.alloc])));
+  document.getElementById('centerA').textContent='8.4';
+  donut('donutB',Object.fromEntries(VENUES.map(v=>[v.code,v.alloc])));
+  document.getElementById('centerB').textContent='8.4';
+  // gentle live tick on table
+  ticker=setInterval(()=>{
+    document.getElementById('clk').textContent=now();
+    VENUES.forEach(v=>{
+      const td=document.querySelector(`#row-${v.code} td:nth-child(3)`);
+      if(td){const f=(v.fill+(Math.random()-.5)*0.3).toFixed(1);td.textContent=f;}
+    });
+  },1400);
+}
+
+function push(cls,html,delay){
+  return new Promise(res=>setTimeout(()=>{
+    document.getElementById('empty')?.remove();
+    const s=document.getElementById('stream');
+    const d=document.createElement('div');
+    d.className='line '+cls;
+    d.innerHTML=(cls==='find'||cls==='ok'?'':`<span class="ts">${now()}</span>`)+html;
+    s.appendChild(d);s.scrollTop=s.scrollHeight;
+    res();
+  },delay));
+}
+
+async function runReview(){
+  if(running)return; running=true;
+  const btn=document.getElementById('runBtn');
+  btn.disabled=true;
+  document.getElementById('runLabel').innerHTML='<span class="spin"></span>';
+  document.getElementById('modelTag').textContent='running · gen-ai';
+  document.getElementById('recs').classList.add('hidden');
+  document.getElementById('savings').classList.add('hidden');
+  document.getElementById('stream').innerHTML='';
+
+  await push('tool',`→ <span class="fn">get_venue_stats</span>(window="5d", assets=["EU equities"])`,200);
+  await push('tool',`&nbsp;&nbsp;← 7 venues · 84,213 child orders`,500);
+  await push('think',`analysing fill, slippage, latency, reject across venues…`,650);
+  await push('tool',`→ <span class="fn">get_execution_history</span>(metric="slippage", trend="WoW")`,700);
+  await push('think',`flagging venues with adverse week-over-week drift…`,650);
+
+  // flag TRQX
+  document.getElementById('row-TRQX').classList.add('trim');
+  await push('find',`<b>Turquoise (TRQX)</b> slippage rose <b style="color:var(--neg)">+1.7 bps</b> WoW to 3.9 bps with reject at 1.6%. Realised cost no longer justifies its 18% share.`,700);
+
+  await push('think',`checking where displaced flow routes best on fill × cost…`,650);
+  document.getElementById('row-XLON').classList.add('boost');
+  await push('find',`<b>LSE (XLON)</b> holds 91.2% fill at 1.8 bps — headroom to absorb size with the least impact.`,650);
+  document.getElementById('row-SGMX').classList.add('boost');
+  await push('find',`<b>Sigma-X dark</b> shows the lowest slippage (0.9 bps); a small uplift captures more midpoint fills.`,650);
+
+  await push('tool',`→ <span class="fn">propose_param_change</span>(strategy="EU_lowtouch_wheel")`,700);
+  await push('think',`re-solving allocation under best-execution + max-venue constraints…`,750);
+
+  // animate wheel + table allocations
+  donut('donutB',PROPOSAL);
+  document.getElementById('wheelTag').textContent='proposal';
+  document.getElementById('centerB').textContent='5.0';
+  renderLegend();
+  VENUES.forEach(v=>{
+    const cell=document.getElementById('alloc-'+v.code);
+    if(cell){const d=PROPOSAL[v.code]-v.alloc;
+      cell.innerHTML=`${PROPOSAL[v.code]}% ${d!==0?`<span class="delta ${d>0?'down':'up'}">${d>0?'+':''}${d}</span>`:''}`;}
+  });
+
+  await push('ok',`✓ proposal ready — projected implementation shortfall <b>8.4 → 5.0 bps</b>`,400);
+
+  // recs
+  const recs=[
+    {ic:'cut',sym:'−',b:'Cut TRQX 18% → 9%',s:'driver: slippage +1.7 bps WoW, reject 1.6%'},
+    {ic:'add',sym:'+',b:'Raise XLON 26% → 30%',s:'driver: 91.2% fill, lowest impact at size'},
+    {ic:'add',sym:'+',b:'Raise Sigma-X 9% → 11%',s:'driver: 0.9 bps slippage, midpoint capture'},
+    {ic:'set',sym:'~',b:'XLON peg aggressivity +1 notch',s:'regime: spread tightening intraday'},
+  ];
+  document.getElementById('recList').innerHTML=recs.map(r=>
+    `<div class="rec"><div class="rec-ic ${r.ic}">${r.sym}</div><div class="rec-b"><b>${r.b}</b><small>${r.s}</small></div></div>`).join('');
+  document.getElementById('recs').classList.remove('hidden');
+
+  document.getElementById('savingsVal').textContent='−3.4 bps';
+  document.getElementById('savingsSub').textContent='≈ €1.40M / yr saved on €41.2M ADV · pending trader sign-off';
+  document.getElementById('savings').classList.remove('hidden');
+
+  btn.disabled=false;
+  document.getElementById('runLabel').textContent='Re-run review';
+  document.getElementById('modelTag').textContent='complete';
+  running=false;
+}
+
+function resetAll(){
+  if(running)return;
+  ['row-TRQX','row-XLON','row-SGMX'].forEach(id=>document.getElementById(id)?.classList.remove('trim','boost'));
+  renderTable();
+  donut('donutB',Object.fromEntries(VENUES.map(v=>[v.code,v.alloc])));
+  document.getElementById('centerB').textContent='8.4';
+  document.getElementById('wheelTag').textContent='current';
+  document.getElementById('legend').innerHTML='';
+  document.getElementById('recs').classList.add('hidden');
+  document.getElementById('savings').classList.add('hidden');
+  document.getElementById('modelTag').textContent='idle';
+  document.getElementById('runLabel').textContent='Run review';
+  document.getElementById('stream').innerHTML='<div class="empty" id="empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 2a10 10 0 1 0 10 10"/><path d="M12 6v6l4 2"/></svg>Press <b style="color:var(--text-2)">Run review</b> to let the agent analyse venue TCA and propose changes.</div>';
+}
+
+init();
+</script>
+</body>
+</html>
